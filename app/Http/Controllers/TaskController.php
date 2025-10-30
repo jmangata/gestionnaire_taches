@@ -11,10 +11,15 @@ class TaskController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+     public function index()
+
     {
+        // Récupère toutes les tâches où l'ID utilisateur correspond à l'utilisateur connecté
+        // Auth::id() retourne l'ID de l'utilisateur actuellement authentifié
         $tasks= Task::where('user_id', Auth::id())->get();
-        return view ('app', compact('task'));
+        // Retourne la vue 'formulaire' avec les données des tâches
+        // compact('tasks') crée un tableau associatif ['tasks' => $tasks] pour la vue
+        return view ('formulaire', compact('tasks'));
         //
     }
 
@@ -30,14 +35,23 @@ class TaskController extends Controller
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
-    {
-        $validated = $request->valide([
-            'titre' => 'required'
+    { {
+        // Valide les données entrantes du formulaire
+        // Si la validation échoue, Laravel redirige automatiquement avec les erreurs
+        $validated = $request->validate([ // Correction: validate() au lieu de valide()
+            'titre' => 'required|string|max:255'
         ]);
-        $validated['status']= 0;
-        $validated['status']= Auth::id();
+        
+        $validated['state'] = 0; // Statut par défaut
+        $validated['user_id'] = Auth::id(); // Assigner l'utilisateur connecté
+        
         Task::create($validated);
-        return redirect()->route('index.app');
+
+
+        // with() stocke un message flash dans la session pour l'affichage
+        return redirect()->route('index.formulaire')->with('success', 'Tâche créée avec succès!');
+    }
+
     }
 
     /**
@@ -61,21 +75,37 @@ class TaskController extends Controller
      */
     public function update(Request $request, Task $task)
     {
-       if (Task::where ($task['user_id'])->exists()); {
-        return redirect()->back()->with('error', 'Cet email est déjà utilisé.');
-       }          
-       $task->update(['state'=> 1]);
-        //
+        // Vérifie que l'utilisateur connecté est bien le propriétaire de la tâche
+        // Cette sécurité empêche les utilisateurs de modifier les tâches d'autres personnes
+        if ($task->user_id !== Auth::id()) {
+            // Redirige en arrière avec un message d'erreur si non autorisé
+            return redirect()->back()->with('error', 'Vous n\'êtes pas autorisé à modifier cette tâche.');
+        }
+        
+        // Met à jour le statut de la tâche à 1 (terminée)
+        // Dans une version future, on pourrait permettre plus de champs modifiables
+        $task->update(['state' => 1]);
+        
+        // Redirige vers la liste avec un message de succès
+        return redirect()->route('index.formulaire')->with('success', 'Tâche mise à jour!');
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Task $tasks)
+    public function destroy(Task $task)
     {
-      $task = Task::all();
-      $tasks->delete();
-      return redirect()->route('index');
-        //
+     // Vérifie que l'utilisateur connecté est bien le propriétaire de la tâche
+        // Sécurité essentielle pour empêcher la suppression de tâches d'autres utilisateurs
+        if ($task->user_id !== Auth::id()) {
+            return redirect()->back()->with('error', 'Vous n\'êtes pas autorisé à supprimer cette tâche.');
+        }
+        
+        // Supprime la tâche de la base de données
+        $task->delete();
+        
+        // Redirige vers la liste des tâches avec un message de succès
+        // NOTE: 'index' doit être remplacé par le nom correct de votre route
+        return redirect()->route('index.formulaire')->with('success', 'Tâche supprimée!');
     }
 }
